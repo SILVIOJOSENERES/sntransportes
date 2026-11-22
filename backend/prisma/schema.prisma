@@ -1,0 +1,298 @@
+// Schema inicial gerado a partir de apps/dashboard/models.py.
+// Mapeia os nomes físicos existentes; não execute migrate/db push sem validar o banco.
+// Os modelos Django declaram managed = False: esta configuração também deve ser tratada como legado existente.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider     = "mysql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+model Aluno {
+  codigo Int @id @map("CODIGO")
+  nome String? @db.VarChar(40) @map("NOME")
+  rua String? @db.VarChar(40) @map("RUA")
+  bairro String? @db.VarChar(20) @map("BAIRRO")
+  cidade String? @db.VarChar(20) @map("CIDADE")
+  uf String? @db.VarChar(2) @map("UF")
+  fone1 String? @db.VarChar(14) @map("FONE1")
+  fone2 String? @db.VarChar(14) @map("FONE2")
+  celular String? @db.VarChar(14) @map("CELULAR")
+  valor Decimal? @db.Decimal(18, 2) @map("VALOR")
+  nascimento DateTime? @db.Date @map("NASCIMENTO")
+  dia String? @db.VarChar(2) @map("DIA")
+  mes String? @db.VarChar(2) @map("MES")
+  ano String? @db.VarChar(4) @map("ANO")
+  cpf String? @db.VarChar(11) @map("CPF")
+  rg String? @db.VarChar(10) @map("RG")
+  pacpf String? @db.VarChar(11) @map("PACPF")
+  maecpf String? @db.VarChar(11) @map("MAECPF")
+  obs String? @db.VarChar(1000) @map("OBS")
+  situacao String? @db.VarChar(7) @map("SITUACAO")
+  turno String? @db.VarChar(5) @map("TURNO")
+  veiculocodigo Int? @map("VEICULOCODIGO")
+  veiculonome String? @db.VarChar(20) @map("VEICULONOME")
+  escolacodigo Int? @map("ESCOLACODIGO")
+  escolanome String? @db.VarChar(40) @map("ESCOLANOME")
+  painome String? @db.VarChar(40) @map("PAINOME")
+  maenome String? @db.VarChar(40) @map("MAENOME")
+  diadevencimento String? @db.VarChar(2) @map("DIADEVENCIMENTO")
+  cep String? @db.VarChar(10) @map("CEP")
+  complemento String? @db.VarChar(30) @map("COMPLEMENTO")
+  serie String? @db.VarChar(30) @map("SERIE")
+  aluno2 String? @db.VarChar(40) @map("ALUNO2")
+  aluno3 String? @db.VarChar(40) @map("ALUNO3")
+  serie2 String? @db.VarChar(20) @map("SERIE2")
+  serie3 String? @db.VarChar(20) @map("SERIE3")
+  diadevencimento2 String? @db.VarChar(2) @map("DIADEVENCIMENTO2")
+  diadevencimento3 String? @db.VarChar(2) @map("DIADEVENCIMENTO3")
+  nascimento2 DateTime? @db.Date @map("NASCIMENTO2")
+  nascimento3 DateTime? @db.Date @map("NASCIMENTO3")
+  periodo String? @db.VarChar(40) @map("PERIODO")
+  matricula01 String? @db.VarChar(6) @map("MATRICULA01")
+  matricula02 String? @db.VarChar(6) @map("MATRICULA02")
+  matricula03 String? @db.VarChar(6) @map("MATRICULA03")
+  turma01 String? @db.VarChar(5) @map("TURMA01")
+  turma02 String? @db.VarChar(5) @map("TURMA02")
+  turma03 String? @db.VarChar(5) @map("TURMA03")
+  nome_guerra01 String? @db.VarChar(20) @map("NOME_GUERRA01")
+  nome_guerra02 String? @db.VarChar(20) @map("NOME_GUERRA02")
+  nome_guerra03 String? @db.VarChar(20) @map("NOME_GUERRA03")
+  email String? @db.VarChar(60) @map("EMAIL")
+  celular2 String? @db.VarChar(14) @map("CELULAR2")
+  valor_contrato Decimal? @db.Decimal(18, 2) @map("VALOR_CONTRATO")
+  @@map("ALUNO")
+}
+
+model Cliente {
+  codigo Int @id @map("CODIGO")
+  nome String? @db.VarChar(40) @map("NOME")
+  bairro String? @db.VarChar(20) @map("BAIRRO")
+  cidade String? @db.VarChar(20) @map("CIDADE")
+  estado String? @db.VarChar(2) @map("ESTADO")
+  fone String? @db.VarChar(14) @map("FONE")
+  celular String? @db.VarChar(14) @map("CELULAR")
+  contato String? @db.VarChar(20) @map("CONTATO")
+  rg String? @db.VarChar(20) @map("RG")
+  cpf String? @db.VarChar(20) @map("CPF")
+  tipo String? @db.VarChar(1) @map("TIPO")
+  mesaniversario Int? @map("MESANIVERSARIO")
+  diaaniversario Int? @map("DIAANIVERSARIO")
+  nascimento DateTime? @db.Date @map("NASCIMENTO")
+  rua String? @db.VarChar(60) @map("RUA")
+  obs String? @db.VarChar(200) @map("OBS")
+  email String? @db.VarChar(60) @map("EMAIL")
+  viagens Viagem[]
+  @@map("CLIENTE")
+}
+
+model Viagem {
+  codigo_viagem Int @id @map("CODIGOVIAGEM")
+  clienteCodigo Int @map("CODIGO")
+  data DateTime? @db.Date @map("DATA")
+  nome String? @db.VarChar(40) @map("NOME")
+  origem String? @db.VarChar(40) @map("ORIGEM")
+  destino String? @db.VarChar(40) @map("DESTINO")
+  data_saida DateTime? @db.Date @map("DATASAIDA")
+  data_chegada DateTime? @db.Date @map("DATACHEGADA")
+  hora_saida String? @db.VarChar(10) @map("HORASAIDA")
+  hora_chegada String? @db.VarChar(10) @map("HORACHEGADA")
+  obs String? @db.VarChar(200) @map("OBS")
+  veiculo String? @db.VarChar(40) @map("VEICULO")
+  motorista String? @db.VarChar(40) @map("MOTORISTA")
+  forma String? @db.VarChar(30) @map("FORMA")
+  valor Decimal? @db.Decimal(18, 2) @map("VALOR")
+  roteiro String? @db.VarChar(500) @map("ROTEIRO")
+  valor_pago Decimal? @db.Decimal(18, 2) @map("VALORPAGO")
+  valor_restante Decimal? @db.Decimal(18, 2) @map("VALORRESTANTE")
+  cliente Cliente @relation(fields: [clienteCodigo], references: [codigo])
+  @@map("VIAGEM")
+}
+
+model Escola {
+  codigo Int @id @map("CODIGO")
+  nome String? @db.VarChar(40) @map("NOME")
+  rua String? @db.VarChar(40) @map("RUA")
+  bairro String? @db.VarChar(20) @map("BAIRRO")
+  cidade String? @db.VarChar(20) @map("CIDADE")
+  uf String? @db.VarChar(2) @map("UF")
+  fone1 String? @db.VarChar(14) @map("FONE1")
+  fone2 String? @db.VarChar(14) @map("FONE2")
+  contato String? @db.VarChar(14) @map("CONTATO")
+  cargocontato String? @db.VarChar(20) @map("CARGOCONTATO")
+  @@map("ESCOLA")
+}
+
+model Veiculo {
+  codigo Int @id @map("CODIGO")
+  nome String? @db.VarChar(20) @map("NOME")
+  @@map("VEICULO")
+}
+
+model Produto {
+  codigo Int @id @map("CODIGO")
+  nome String? @db.VarChar(40) @map("NOME")
+  referencia String? @db.VarChar(20) @map("REFERENCIA")
+  fornecedor String? @db.VarChar(40) @map("FORNECEDOR")
+  valor Decimal? @db.Decimal(18, 2) @map("VALOR")
+  obs String? @db.VarChar(500) @map("OBS")
+  marca String? @db.VarChar(20) @map("MARCA")
+  tipo String? @db.VarChar(1) @map("TIPO")
+  @@map("PRODUTO")
+}
+
+model Planoconta {
+  conta Int @id @map("CONTA")
+  descricao String? @db.VarChar(40) @map("DESCRICAO")
+  razaosocial String? @db.VarChar(40) @map("RAZAOSOCIAL")
+  rua String? @db.VarChar(60) @map("RUA")
+  bairro String? @db.VarChar(30) @map("BAIRRO")
+  cidade String? @db.VarChar(30) @map("CIDADE")
+  uf String? @db.VarChar(2) @map("UF")
+  cep String? @db.VarChar(10) @map("CEP")
+  fone String? @db.VarChar(14) @map("FONE")
+  fax String? @db.VarChar(14) @map("FAX")
+  celular String? @db.VarChar(14) @map("CELULAR")
+  email String? @db.VarChar(60) @map("EMAIL")
+  contato String? @db.VarChar(30) @map("CONTATO")
+  site String? @db.VarChar(60) @map("SITE")
+  @@map("PLANOCONTA")
+}
+
+model Motorista {
+  id Int @default(autoincrement()) @id @map("ID")
+  nome String @db.VarChar(40) @map("NOME")
+  rg String? @db.VarChar(20) @map("RG")
+  cpf String? @db.VarChar(14) @map("CPF")
+  telefone String? @db.VarChar(20) @map("TELEFONE")
+  rua String? @db.VarChar(100) @map("RUA")
+  bairro String? @db.VarChar(60) @map("BAIRRO")
+  cidade String? @db.VarChar(60) @map("CIDADE")
+  fones String? @db.VarChar(100) @map("FONES")
+  observacao String? @db.Text @map("OBSERVACAO")
+  @@map("MOTORISTA")
+}
+
+model Abastecimento {
+  id BigInt @default(autoincrement()) @id @map("ID")
+  data DateTime? @db.Date @map("DATA")
+  codigoveiculo Int? @map("CODIGOVEICULO")
+  nomeveiculo String? @db.VarChar(20) @map("NOMEVEICULO")
+  kminicial Int? @map("KMINICIAL")
+  kmfinal Int? @map("KMFINAL")
+  kmpercorrido Int? @map("KMPERCORRIDO")
+  valortotal Decimal? @db.Decimal(18, 2) @map("VALORTOTAL")
+  valorlitro Decimal? @db.Decimal(18, 2) @map("VALORLITRO")
+  qtdlitro Decimal? @db.Decimal(18, 2) @map("QTDLITRO")
+  fornecedor String? @db.VarChar(40) @map("FORNECEDOR")
+  motorista String? @db.VarChar(20) @map("MOTORISTA")
+  @@map("ABASTECIMENTO")
+}
+
+model Servico {
+  id Int @default(autoincrement()) @id @map("ID")
+  codigoveiculo Int? @map("CODIGOVEICULO")
+  nomeveiculo String? @db.VarChar(40) @map("NOMEVEICULO")
+  datadoservico DateTime? @db.Date @map("DATADOSERVICO")
+  proximoservico DateTime? @db.Date @map("PROXIMOSERVICO")
+  kmdoservico Int? @map("KMDOSERVICO")
+  kmproximoservico Int? @map("KMPROXIMOSERVICO")
+  localdoservico String? @db.VarChar(40) @map("LOCALDOSERVICO")
+  localdacompra String? @db.VarChar(40) @map("LOCALDACOMPRA")
+  fornecedor String? @db.VarChar(40) @map("FORNECEDOR")
+  referencia String? @db.VarChar(20) @map("REFERENCIA")
+  mecanicos String? @db.VarChar(100) @map("MECANICOS")
+  valor Decimal? @db.Decimal(18, 2) @map("VALOR")
+  obs String? @db.VarChar(500) @map("OBS")
+  tipo String? @db.VarChar(1) @map("TIPO")
+  codigoproduto Int? @map("CODIGOPRODUTO")
+  nomeproduto String? @db.VarChar(40) @map("NOMEPRODUTO")
+  concluido String? @db.VarChar(1) @map("CONCLUIDO")
+  maodeobra Decimal? @db.Decimal(18, 2) @map("MAODEOBRA")
+  pecas String? @db.VarChar(1000) @map("PECAS")
+  valorpecas Decimal? @db.Decimal(18, 2) @map("VALORPECAS")
+  qtdcomprada Decimal? @db.Decimal(18, 2) @map("QTDCOMPRADA")
+  qtdutilizada Decimal? @db.Decimal(18, 2) @map("QTDUTILIZADA")
+  @@map("SERVICO")
+}
+
+model EstoqueConfig {
+  produto_codigo Int @id @map("PRODUTOCODIGO")
+  estoque_minimo Decimal @db.Decimal(18, 3) @default(0) @map("ESTOQUEMINIMO")
+  localizacao String? @db.VarChar(80) @map("LOCALIZACAO")
+  ativo Boolean @default(true) @map("ATIVO")
+  @@map("ESTOQUE_CONFIG")
+}
+
+model EstoqueMovimento {
+  id BigInt @default(autoincrement()) @id @map("ID")
+  produto_codigo Int @map("PRODUTOCODIGO")
+  produto_nome String @db.VarChar(40) @map("PRODUTONOME")
+  referencia String? @db.VarChar(20) @map("REFERENCIA")
+  tipo String @db.VarChar(2) @map("TIPO")
+  data DateTime @db.Date @map("DATA")
+  quantidade Decimal @db.Decimal(18, 3) @map("QUANTIDADE")
+  valor_unitario Decimal @db.Decimal(18, 2) @default(0) @map("VALORUNITARIO")
+  documento String? @db.VarChar(40) @map("DOCUMENTO")
+  fornecedor String? @db.VarChar(80) @map("FORNECEDOR")
+  observacao String? @db.VarChar(500) @map("OBSERVACAO")
+  criado_em DateTime? @default(now()) @db.DateTime(6) @map("CRIADOEM")
+  @@map("ESTOQUE_MOVIMENTO")
+}
+
+model TituloReceber {
+  id BigInt @default(autoincrement()) @id @map("ID")
+  aluno Int @map("ALUNO")
+  ano Int? @map("ANO")
+  mes Int? @map("MES")
+  vencimento DateTime? @db.Date @map("VENCIMENTO")
+  pagamento DateTime? @db.Date @map("PAGAMENTO")
+  valor_real Decimal? @db.Decimal(18, 2) @map("VALORREAL")
+  valor_pago Decimal? @db.Decimal(18, 2) @map("VALORPAGO")
+  nome String? @db.VarChar(40) @map("NOME")
+  doc String? @db.VarChar(30) @map("DOC")
+  tipo String @db.VarChar(1) @map("TIPO")
+  codigo_viagem Int? @map("CODIGOVIAGEM")
+  @@map("TITULOR")
+}
+
+model TituloPagar {
+  id BigInt @default(autoincrement()) @id @map("ID")
+  documento String? @db.VarChar(15) @map("DOCUMENTO")
+  conta Int? @map("CONTA")
+  descricao String? @db.VarChar(40) @map("DESCRICAO")
+  vencimento DateTime? @db.Date @map("VENCIMENTO")
+  pagamento DateTime? @db.Date @map("PAGAMENTO")
+  valorreal Decimal? @db.Decimal(18, 2) @map("VALORREAL")
+  valorpago Decimal? @db.Decimal(18, 2) @map("VALORPAGO")
+  referencia String? @db.VarChar(30) @map("REFERENCIA")
+  @@map("TITULOP")
+}
+
+model BoletoFila {
+  id BigInt @default(autoincrement()) @id @map("ID")
+  vencimento DateTime @db.Date @map("VENCIMENTO")
+  valor Decimal @db.Decimal(18, 2) @map("VALOR")
+  linha1 String? @db.VarChar(80) @map("LINHA1")
+  linha2 String? @db.VarChar(80) @map("LINHA2")
+  @@map("BOLETO")
+}
+
+model Empresa {
+  id BigInt @default(autoincrement()) @id @map("ID")
+  nome String? @db.VarChar(40) @map("NOME")
+  endereco1 String? @db.VarChar(40) @map("ENDERECO1")
+  endereco2 String? @db.VarChar(40) @map("ENDERECO2")
+  endereco3 String? @db.VarChar(40) @map("ENDERECO3")
+  endereco4 String? @db.VarChar(40) @map("ENDERECO4")
+  bairro String? @db.VarChar(40) @map("BAIRRO")
+  cidade String? @db.VarChar(40) @map("CIDADE")
+  estado String? @db.VarChar(40) @map("ESTADO")
+  cep String? @db.VarChar(40) @map("CEP")
+  cnpj String? @db.VarChar(40) @map("CNPJ")
+  inscricao String? @db.VarChar(40) @map("INSCRICAO")
+  @@map("EMPRESA")
+}
