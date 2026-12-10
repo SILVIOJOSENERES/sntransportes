@@ -34,7 +34,7 @@ export async function listVeiculos({ q = '', page = '1' } = {}) {
   const numeric = /^\d+$/.test(search) ? Number(search) : null;
   const where = search ? {
     OR: [
-      { nome: { contains: search, mode: 'insensitive' } },
+      { nome: { contains: search } },
       ...(Number.isSafeInteger(numeric) ? [{ codigo: numeric }] : []),
     ],
   } : {};

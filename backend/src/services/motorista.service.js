@@ -7,8 +7,12 @@ const limits = {
   cpf: 14,
   telefone: 20,
   rua: 100,
-  bairro: 60,
+  bairro: 20,
   cidade: 60,
+  estado: 2,
+  cep: 10,
+  referencia: 100,
+  cnh: 20,
   fones: 100,
 };
 
@@ -18,11 +22,12 @@ function httpError(message, status = 400) {
   return error;
 }
 
-function normalizePayload(body = {}) {
+function normalizePayload(body = {}, { creating = false } = {}) {
   const data = {};
   for (const [field, maxLength] of Object.entries(limits)) {
     let value = body[field] == null ? '' : String(body[field]).trim();
     if (field === 'nome') value = value.toUpperCase();
+    if (field === 'estado') value = value.toUpperCase() || (creating ? 'PE' : '');
     if (value.length > maxLength) {
       throw httpError(`${field.toUpperCase()}: máximo de ${maxLength} caracteres.`);
     }
@@ -51,10 +56,10 @@ export async function listMotoristas({ q = '', page = '1' } = {}) {
   const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
   const where = search ? {
     OR: [
-      { nome: { contains: search, mode: 'insensitive' } },
-      { cpf: { contains: search, mode: 'insensitive' } },
-      { rg: { contains: search, mode: 'insensitive' } },
-      { cidade: { contains: search, mode: 'insensitive' } },
+      { nome: { contains: search } },
+      { cpf: { contains: search } },
+      { rg: { contains: search } },
+      { cidade: { contains: search } },
     ],
   } : {};
 
@@ -77,7 +82,7 @@ export async function getMotorista(id) {
 }
 
 export async function createMotorista(body) {
-  return prisma.motorista.create({ data: normalizePayload(body) });
+  return prisma.motorista.create({ data: normalizePayload(body, { creating: true }) });
 }
 
 export async function updateMotorista(id, body) {

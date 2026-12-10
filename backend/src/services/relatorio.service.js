@@ -110,7 +110,7 @@ async function getStockBelowMinimum() {
     }),
   ]);
 
-  const configByCode = new Map(configs.map((config) => [config.produto_codigo, config]));
+  const configByProductId = new Map(configs.map((config) => [config.produto_codigo, config]));
   const balanceByCode = new Map();
   for (const group of movementGroups) {
     const current = balanceByCode.get(group.produto_codigo) ?? 0n;
@@ -121,9 +121,9 @@ async function getStockBelowMinimum() {
 
   const below = [];
   for (const product of products) {
-    const config = configByCode.get(product.codigo);
+    const config = configByProductId.get(product.id);
     if (!config || !config.ativo) continue;
-    const balance = balanceByCode.get(product.codigo) ?? 0n;
+    const balance = balanceByCode.get(product.id) ?? 0n;
     const minimum = decimalToMilli(config.estoque_minimo ?? 0);
     if (balance <= minimum) {
       below.push({
@@ -176,12 +176,14 @@ export async function getRelatorioOperacional(query = {}) {
   const litersNumber = Number(liters);
   const efficiency = litersNumber > 0 ? numberString(kilometers / litersNumber, 2) : null;
 
+  const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
   const byVehicle = new Map();
   for (const row of fuelByVehicle) {
     const key = vehicleKey(row.codigoveiculo);
+    const vehicle = vehicleById.get(row.codigoveiculo);
     byVehicle.set(key, {
-      codigo: row.codigoveiculo,
-      nome: row.nomeveiculo || 'Veículo não identificado',
+      codigo: vehicle?.codigo ?? row.codigoveiculo,
+      nome: row.nomeveiculo || vehicle?.nome || 'Veículo não identificado',
       litros: decimalString(row._sum.qtdlitro),
       custo_combustivel: decimalString(row._sum.valortotal),
       km: Number(row._sum.kmpercorrido ?? 0),
@@ -192,9 +194,10 @@ export async function getRelatorioOperacional(query = {}) {
   }
   for (const row of servicesByVehicle) {
     const key = vehicleKey(row.codigoveiculo);
+    const vehicle = vehicleById.get(row.codigoveiculo);
     const item = byVehicle.get(key) ?? {
-      codigo: row.codigoveiculo,
-      nome: row.nomeveiculo || 'Veículo não identificado',
+      codigo: vehicle?.codigo ?? row.codigoveiculo,
+      nome: row.nomeveiculo || vehicle?.nome || 'Veículo não identificado',
       litros: '0',
       custo_combustivel: '0.00',
       km: 0,
@@ -217,10 +220,10 @@ export async function getRelatorioOperacional(query = {}) {
 
   return {
     filtros: { inicio: period.inicio, fim: period.fim, veiculo_id: period.veiculo_id },
-    veiculos: vehicles.map((vehicle) => ({ codigo: vehicle.codigo, nome: vehicle.nome })),
+    veiculos: vehicles.map((vehicle) => ({ id: vehicle.id, codigo: vehicle.codigo, nome: vehicle.nome })),
     combustivel: {
       registros: fuel._count._all,
-      litros,
+      litros: liters,
       custo: fuelCost,
       km: kilometers,
     },
@@ -261,4 +264,79 @@ export async function getRelatorioOperacionalCsv(query = {}) {
     ]);
   }
   return `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
+}
+
+function parseTitlesPagarDate(value, label) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw httpError(`Informe uma data válida para ${label}.`);
+  const date = new Date(`${raw}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) {
+    throw httpError(`Informe uma data válida para ${label}.`);
+  }
+  return date;
+}
+
+function titleAmountCents(value) {
+  const raw = String(value ?? '0').trim();
+  const negative = raw.startsWith('-');
+  const [whole = '0', fraction = ''] = raw.replace(/^-/, '').split('.');
+  const cents = BigInt(whole || '0') * 100n + BigInt((fraction + '00').slice(0, 2));
+  return negative ? -cents : cents;
+}
+
+function titleAmountString(cents) {
+  const negative = cents < 0n;
+  const absolute = negative ? -cents : cents;
+  return `${negative ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
+}
+
+export async function getTitulosPagarReport(params = {}) {
+  const tipo = String(params.tipo ?? '').trim().toLowerCase();
+  if (!['aberto', 'pago', 'todos'].includes(tipo)) throw httpError('Selecione Aberto, Pago ou Todos.');
+  const contaValue = String(params.conta ?? '').trim();
+  let conta;
+  if (contaValue) {
+    if (!/^\d+$/.test(contaValue)) throw httpError('Informe uma conta de credor válida.');
+    conta = Number(contaValue);
+    if (!Number.isSafeInteger(conta) || conta < 1 || conta > 2147483647) {
+      throw httpError('Informe uma conta de credor válida.');
+    }
+  }
+  const inicio = parseTitlesPagarDate(params.inicio, 'data inicial');
+  const fim = parseTitlesPagarDate(params.fim, 'data final');
+  if (inicio > fim) throw httpError('A data inicial não pode ser posterior à data final.');
+  const endExclusive = new Date(fim.getTime() + 24 * 60 * 60 * 1000);
+  const openWhere = { pagamento: null, vencimento: { gte: inicio, lt: endExclusive } };
+  const paidWhere = { pagamento: { gte: inicio, lt: endExclusive } };
+  const where = {
+    ...(conta ? { conta } : {}),
+    ...(tipo === 'aberto' ? openWhere : tipo === 'pago' ? paidWhere : { OR: [openWhere, paidWhere] }),
+  };
+  const titles = await prisma.tituloPagar.findMany({
+    where,
+    orderBy: [{ vencimento: 'asc' }, { id: 'asc' }],
+  });
+  const openTotal = titles
+    .filter((title) => !title.pagamento)
+    .reduce((total, title) => total + titleAmountCents(title.valorreal), 0n);
+  const paidTotal = titles
+    .filter((title) => title.pagamento)
+    .reduce((total, title) => total + titleAmountCents(title.valorpago), 0n);
+
+  return {
+    tipo,
+    conta: conta ?? null,
+    inicio: inicio.toISOString().slice(0, 10),
+    fim: fim.toISOString().slice(0, 10),
+    items: titles.map((title) => ({
+      ...title,
+      id: title.id.toString(),
+      valor: title.pagamento ? title.valorpago : title.valorreal,
+    })),
+    totais: {
+      aberto: titleAmountString(openTotal),
+      pago: titleAmountString(paidTotal),
+      todos: titleAmountString(openTotal + paidTotal),
+    },
+  };
 }

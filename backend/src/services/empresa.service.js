@@ -47,17 +47,25 @@ export async function getEmpresa() {
 export async function saveEmpresa(body) {
   const data = normalize(body);
   return prisma.$transaction(async (tx) => {
-    // Serializa gravações concorrentes desta configuração singleton.
-    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(734922)');
-    const current = await tx.empresa.findFirst({ orderBy: { id: 'asc' } });
-    const saved = current
-      ? await tx.empresa.update({ where: { id: current.id }, data })
-      : await tx.empresa.create({ data });
-    const total = await tx.empresa.count();
-    return {
-      item: serialize(saved),
-      total,
-      multiplosRegistros: total > 1,
-    };
+    const lockName = 'transporte.empresa.singleton';
+    const lockResult = await tx.$queryRaw`SELECT GET_LOCK(${lockName}, 10) AS acquired`;
+    if (Number(lockResult[0]?.acquired) !== 1) {
+      throw httpError('Não foi possível bloquear o cadastro da empresa. Tente novamente.', 409);
+    }
+
+    try {
+      const current = await tx.empresa.findFirst({ orderBy: { id: 'asc' } });
+      const saved = current
+        ? await tx.empresa.update({ where: { id: current.id }, data })
+        : await tx.empresa.create({ data });
+      const total = await tx.empresa.count();
+      return {
+        item: serialize(saved),
+        total,
+        multiplosRegistros: total > 1,
+      };
+    } finally {
+      await tx.$queryRaw`SELECT RELEASE_LOCK(${lockName}) AS released`;
+    }
   });
 }

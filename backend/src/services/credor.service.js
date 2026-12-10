@@ -42,20 +42,36 @@ function normalize(body = {}) {
   return data;
 }
 
-export async function listCredores({ q = '' } = {}) {
+export async function listCredores({ q = '', page: pageValue = 1 } = {}) {
   const termo = String(q ?? '').trim();
+  const parsedPage = Number.parseInt(pageValue, 10);
+  const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const pageSize = 5;
   const where = termo ? {
     OR: [
-      { descricao: { contains: termo, mode: 'insensitive' } },
-      { razaosocial: { contains: termo, mode: 'insensitive' } },
-      ...( /^\d+$/.test(termo) ? [{ conta: Number(termo) }] : []),
+      { descricao: { contains: termo } },
+      { razaosocial: { contains: termo } },
+      { fone: { contains: termo } },
+      { fax: { contains: termo } },
+      { celular: { contains: termo } },
+      { contato: { contains: termo } },
+      { email: { contains: termo } },
+      { cidade: { contains: termo } },
+      { rua: { contains: termo } },
+      { bairro: { contains: termo } },
+      ...( /^\d+$/.test(termo) && Number.isSafeInteger(Number(termo)) && Number(termo) <= 2147483647 ? [{ conta: Number(termo) }] : []),
     ],
   } : {};
   const [items, total] = await Promise.all([
-    prisma.planoconta.findMany({ where, orderBy: [{ descricao: 'asc' }, { conta: 'asc' }], take: 300 }),
+    prisma.planoconta.findMany({
+      where,
+      orderBy: [{ conta: 'asc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
     prisma.planoconta.count({ where }),
   ]);
-  return { items, total, pageSize: 300 };
+  return { items, total, page, pageSize };
 }
 
 export async function getCredor(contaValue) {
@@ -73,11 +89,23 @@ export async function createCredor(body) {
   const data = normalize(body);
   try {
     return await prisma.$transaction(async (tx) => {
-      // Mesmo bloqueio consultivo usado no Django para serializar a geração de códigos.
-      await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(734921)');
-      const existing = await tx.planoconta.findUnique({ where: { conta: data.conta } });
-      if (existing) throw httpError('Este código já está cadastrado.', 409);
-      return tx.planoconta.create({ data });
+      const lockName = 'sntransportes.planoconta.conta';
+      const lockResult = await tx.$queryRaw`SELECT GET_LOCK(${lockName}, 10) AS acquired`;
+      if (Number(lockResult[0]?.acquired) !== 1) {
+        throw httpError('Não foi possível reservar uma conta para o credor. Tente novamente.', 409);
+      }
+
+      try {
+        const lastCode = await tx.planoconta.aggregate({ _max: { conta: true } });
+        const nextCode = (lastCode._max.conta ?? 0) + 1;
+        if (nextCode > 2147483647) throw httpError('Não há mais contas disponíveis para credores.', 409);
+        if (data.conta !== nextCode) {
+          throw httpError('A conta deve seguir a sequência automática. Atualize o formulário e tente novamente.', 409);
+        }
+        return await tx.planoconta.create({ data });
+      } finally {
+        await tx.$queryRaw`SELECT RELEASE_LOCK(${lockName}) AS released`;
+      }
     });
   } catch (error) {
     if (error.code === 'P2002') throw httpError('Este código já está cadastrado.', 409);
@@ -89,11 +117,8 @@ export async function updateCredor(contaValue, body) {
   const current = await getCredor(contaValue);
   if (!current) return null;
   const data = normalize(body);
+  if (data.conta !== current.conta) throw httpError('A conta é sequencial e não pode ser alterada.', 400);
   try {
-    if (data.conta !== current.conta) {
-      const duplicate = await prisma.planoconta.findUnique({ where: { conta: data.conta } });
-      if (duplicate) throw httpError('Este código já está cadastrado.', 409);
-    }
     return await prisma.planoconta.update({ where: { conta: current.conta }, data });
   } catch (error) {
     if (error.code === 'P2002') throw httpError('Este código já está cadastrado.', 409);

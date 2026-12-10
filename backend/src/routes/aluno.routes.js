@@ -3,6 +3,7 @@ import * as controller from '../controllers/aluno.controller.js';
 const router = Router();
 router.get('/', controller.list);
 router.get('/opcoes-formulario', controller.options);
+router.get('/relatorio/aniversariantes', controller.aniversariantes);
 router.get('/:codigo', controller.get);
 router.post('/', controller.create);
 router.put('/:codigo', controller.update);

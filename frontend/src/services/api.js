@@ -15,12 +15,25 @@ async function request(path, options = {}) {
 export const authApi = {
   login: (username, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   me: () => request('/auth/me'),
+  changePassword: (data) => request('/auth/change-password', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
+};
+
+export const usuariosApi = {
+  list: () => request('/usuarios'),
+  create: (data) => request('/usuarios', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => request(`/usuarios/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  remove: (id) => request(`/usuarios/${id}`, { method: 'DELETE' }),
 };
 
 export const alunosApi = {
   list: (q = '', page = 1) => request(`/alunos?q=${encodeURIComponent(q)}&page=${page}`),
   options: () => request('/alunos/opcoes-formulario'),
+  aniversariantes: (params = {}) => {
+    const query = new URLSearchParams();
+    for (const key of ['inicio', 'fim', 'situacao', 'page']) if (params[key]) query.set(key, params[key]);
+    return request(`/alunos/relatorio/aniversariantes?${query.toString()}`);
+  },
   get: (codigo) => request(`/alunos/${codigo}`),
   create: (data) => request('/alunos', { method: 'POST', body: JSON.stringify(data) }),
   update: (codigo, data) => request(`/alunos/${codigo}`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -76,6 +89,8 @@ export const viagensApi = {
     if (params.q) query.set('q', params.q);
     if (params.inicio) query.set('inicio', params.inicio);
     if (params.fim) query.set('fim', params.fim);
+    if (params.clienteCodigo) query.set('clienteCodigo', params.clienteCodigo);
+    if (params.page) query.set('page', params.page);
     return request(`/viagens?${query.toString()}`);
   },
   options: () => request('/viagens/opcoes-formulario'),
@@ -83,6 +98,14 @@ export const viagensApi = {
   create: (data) => request('/viagens', { method: 'POST', body: JSON.stringify(data) }),
   update: (codigo, data) => request(`/viagens/${codigo}`, { method: 'PUT', body: JSON.stringify(data) }),
   remove: (codigo) => request(`/viagens/${codigo}`, { method: 'DELETE' }),
+  reportOptions: () => request('/viagens/relatorio/opcoes'),
+  report: (params = {}) => {
+    const query = new URLSearchParams();
+    for (const key of ['motorista', 'veiculo', 'inicio', 'fim', 'page']) {
+      if (params[key] != null && params[key] !== '') query.set(key, params[key]);
+    }
+    return request(`/viagens/relatorio?${query.toString()}`);
+  },
 };
 
 
@@ -130,7 +153,7 @@ export const estoqueApi = {
 };
 
 export const credoresApi = {
-  list: (q = '') => request(`/credores?q=${encodeURIComponent(q)}`),
+  list: (q = '', page = 1) => request(`/credores?q=${encodeURIComponent(q)}&page=${page}`),
   nextCode: () => request('/credores/proximo-codigo'),
   get: (conta) => request(`/credores/${conta}`),
   create: (data) => request('/credores', { method: 'POST', body: JSON.stringify(data) }),
@@ -185,6 +208,36 @@ export const boletosApi = {
   confirmPayment: (id) => request(`/boletos/baixa/${id}/confirmar`, { method: 'POST' }),
 };
 
+export const boletosAlunoApi = {
+  alunos: (q = '', page = 1) => request(`/boletos-alunos/alunos?q=${encodeURIComponent(q)}&page=${page}`),
+  titulos: (aluno) => request(`/boletos-alunos/aluno/${aluno}/titulos`),
+  gerar: (data) => request('/boletos-alunos/gerar', { method: 'POST', body: JSON.stringify(data) }),
+  pagamento: (id, data) => request(`/boletos-alunos/titulo/${id}/pagamento`, { method: 'POST', body: JSON.stringify(data) }),
+  remover: (id) => request(`/boletos-alunos/titulo/${id}`, { method: 'DELETE' }),
+  relatorio: (aluno, params) => {
+    const query = new URLSearchParams(params);
+    return request(`/boletos-alunos/aluno/${aluno}/relatorio?${query.toString()}`);
+  },
+};
+
+export const titulosReceberReportApi = {
+  get: (params) => {
+    const query = new URLSearchParams(params);
+    return request(`/boletos-alunos/relatorio?${query.toString()}`);
+  },
+};
+
+export const titulosPagarReportApi = {
+  get: (params) => {
+    const query = new URLSearchParams(params);
+    return request(`/relatorios/titulos-a-pagar?${query.toString()}`);
+  },
+  getForCredor: (conta, params) => {
+    const query = new URLSearchParams({ ...params, conta: String(conta) });
+    return request(`/relatorios/titulos-a-pagar?${query.toString()}`);
+  },
+};
+
 
 export const empresaApi = {
   get: () => request('/empresa'),
@@ -193,6 +246,12 @@ export const empresaApi = {
 
 
 export const relatoriosApi = {
+  alunosOptions: () => request('/relatorios/alunos/opcoes'),
+  alunos: (params = {}) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+    return request(`/relatorios/alunos?${query.toString()}`);
+  },
   operacional: (params = {}) => {
     const query = new URLSearchParams();
     for (const key of ['inicio', 'fim', 'veiculo']) if (params[key]) query.set(key, params[key]);
@@ -202,5 +261,16 @@ export const relatoriosApi = {
     const query = new URLSearchParams();
     for (const key of ['inicio', 'fim', 'veiculo']) if (params[key]) query.set(key, params[key]);
     return `${API_URL}/relatorios/operacional.csv?${query.toString()}`;
+  },
+  snTransEscolarOptions: () => request('/relatorios/sntransescolar/opcoes'),
+  snTransEscolar: (slug, params = {}) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+    return request(`/relatorios/sntransescolar/${encodeURIComponent(slug)}?${query.toString()}`);
+  },
+  snTransEscolarCsvUrl: (slug, params = {}) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+    return `${API_URL}/relatorios/sntransescolar/${encodeURIComponent(slug)}.csv?${query.toString()}`;
   },
 };

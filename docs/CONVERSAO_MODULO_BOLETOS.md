@@ -5,13 +5,13 @@
 - `apps/dashboard/models.py`: `Aluno`, `TituloReceber` e `BoletoFila`.
 - `apps/dashboard/views.py`: `boletos_list`, `_linhas_boleto`, `boleto_adicionar_titulo`, `boleto_adicionar_todos`, `boleto_excluir`, `boletos_limpar`, `boletos_imprimir`, `boleto_baixa_busca` e `boleto_baixa_confirmar`.
 - `templates/boletos/lista.html`, `templates/boletos/imprimir.html` e `templates/boletos/baixa.html`.
-- `RELATORIO_MODULO_BOLETOS.md`, que documenta a rotina Delphi legada.
+- `RELATORIO_MODULO_BOLETOS.md`, que documenta a rotina legada do SnTransEscolar.
 
 ## Escopo e semântica preservados
 
 A tabela física `BOLETO` é uma fila de impressão de documentos de cobrança, com `VENCIMENTO`, `VALOR`, `LINHA1` e `LINHA2`. Não é uma integração bancária nem um cadastro de boletos registrados. A versão web usa a impressão do navegador, equivalente funcional à impressão local descrita no relatório legado.
 
-A fila permite listar/pesquisar, adicionar um título individual, adicionar em lote todos os títulos do aluno que tenham vencimento e valor, remover um item, limpar toda a fila e imprimir por vencimento/ID. O código Django filtra os títulos por `TITULOR.ALUNO`; embora o texto do template mencione títulos do tipo A, a consulta efetiva da view não aplica filtro por `TIPO`, portanto a conversão reproduz a consulta da view sem acrescentar esse filtro.
+A fila permite listar/pesquisar, adicionar um título individual, adicionar em lote todos os títulos do aluno que tenham vencimento e valor, remover um item, limpar toda a fila e imprimir por vencimento/ID. O código Django filtra os títulos por `TITULOR.ALUNO`; embora o texto do template mencione títulos do tipo A, a consulta efetiva da view não aplica filtro por `TIPO`, portanto a conversão reproduz a consulta da view do SnTransEscolar sem acrescentar esse filtro.
 
 As linhas de identificação seguem `_linhas_boleto`: responsável preferencialmente pai, depois mãe, depois aluno; CPF correspondente ao responsável escolhido; veículo; endereço, bairro, cidade e UF. Cada linha é limitada a 80 caracteres.
 

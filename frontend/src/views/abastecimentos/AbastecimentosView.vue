@@ -1,10 +1,13 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Search, Plus, Pencil, Trash2, Fuel, RefreshCw, Printer } from 'lucide-vue-next';
 import { abastecimentosApi } from '../../services/api.js';
+import { useEmpresaReportAddress } from '../../services/empresa-report.js';
+import EmpresaReportHeader from '../relatorios/EmpresaReportHeader.vue';
 
 const router = useRouter();
+const { addressLines, loadAddress } = useEmpresaReportAddress();
 const rows = ref([]);
 const veiculos = ref([]);
 const q = ref('');
@@ -54,7 +57,11 @@ async function remove(item) {
   try { await abastecimentosApi.remove(item.id); await load(); }
   catch (err) { error.value = err.message; }
 }
-function printReport() { window.print(); }
+async function printReport() {
+  await loadAddress();
+  await nextTick();
+  window.print();
+}
 function clearFilters() {
   q.value = ''; veiculo.value = ''; inicio.value = ''; fim.value = '';
   load();
@@ -63,6 +70,7 @@ onMounted(load);
 </script>
 
 <template>
+  <EmpresaReportHeader :lines="addressLines" />
   <div class="page-heading">
     <div><div class="eyebrow">CONTROLE DE FROTA</div><h1>Abastecimentos</h1><p>Histórico de quilometragem, consumo e custos por veículo.</p></div>
     <button class="btn btn-primary" @click="create"><Plus :size="18"/> Novo abastecimento</button>

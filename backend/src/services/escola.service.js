@@ -43,7 +43,7 @@ export async function listEscolas({ q = '', page = '1' } = {}) {
   // Equivale ao Q(nome__icontains=termo) e, para termo numérico, código exato no Django.
   const where = search ? {
     OR: [
-      { nome: { contains: search, mode: 'insensitive' } },
+      { nome: { contains: search } },
       ...( /^\d+$/.test(search) ? [{ codigo: Number(search) }] : []),
     ],
   } : {};

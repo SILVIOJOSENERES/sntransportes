@@ -85,6 +85,20 @@ export async function requireAuth(req, res, next) {
   }
 }
 
+export function requireStaff(req, res, next) {
+  if (!req.user?.isStaff && !req.user?.isSuperuser) {
+    return res.status(403).json({ error: "Somente a equipe autorizada pode gerenciar usuários." });
+  }
+  return next();
+}
+
+export function requireSuperuser(req, res, next) {
+  if (!req.user?.isSuperuser) {
+    return res.status(403).json({ error: "Somente superusuários podem gerenciar contas." });
+  }
+  return next();
+}
+
 export function sameOriginForMutations(req, res, next) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
   const origin = req.get("origin");

@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
-import { Building2, Save, RefreshCw, AlertTriangle, MapPin, FileText } from 'lucide-vue-next';
+import { Building2, Save, RefreshCw, AlertTriangle, MapPin } from 'lucide-vue-next';
 import { empresaApi } from '../../services/api.js';
 
 const loading = ref(false);
@@ -14,15 +14,12 @@ const form = reactive({
   bairro: '', cidade: '', estado: '', cep: '', cnpj: '', inscricao: '',
 });
 const sections = [
-  { title: 'Identificação da empresa', icon: Building2, fields: [
+  { title: 'Identificação da empresa', icon: Building2, gridClass: 'company-identity-grid', fields: [
     ['nome', 'Nome da empresa'], ['cnpj', 'CNPJ'], ['inscricao', 'Inscrição'],
   ]},
   { title: 'Endereços', icon: MapPin, fields: [
     ['endereco1', 'Endereço 1'], ['endereco2', 'Endereço 2'],
     ['endereco3', 'Endereço 3'], ['endereco4', 'Endereço 4'],
-  ]},
-  { title: 'Localização', icon: FileText, fields: [
-    ['bairro', 'Bairro'], ['cidade', 'Cidade'], ['estado', 'UF / Estado'], ['cep', 'CEP'],
   ]},
 ];
 
@@ -63,6 +60,19 @@ async function save() {
   }
 }
 
+function navigateFields(event) {
+  if (event.key !== 'Enter' && event.key !== 'Escape') return;
+  const fields = [...event.currentTarget.querySelectorAll(
+    'input:not([type="hidden"]):not([readonly]):not([disabled]), select:not([disabled]), textarea:not([readonly]):not([disabled])',
+  )].filter((field) => field.getClientRects().length > 0);
+  const currentIndex = fields.indexOf(event.target);
+  if (currentIndex < 0) return;
+
+  event.preventDefault();
+  const nextIndex = event.key === 'Enter' ? currentIndex + 1 : currentIndex - 1;
+  fields[nextIndex]?.focus();
+}
+
 onMounted(load);
 </script>
 
@@ -83,11 +93,11 @@ onMounted(load);
   </div>
 
   <div v-if="loading" class="panel loading-panel">Carregando dados da empresa...</div>
-  <form v-else class="panel student-form" @submit.prevent="save">
+  <form v-else class="panel student-form" @submit.prevent="save" @keydown="navigateFields">
     <section v-for="section in sections" :key="section.title" class="form-section">
       <h2><component :is="section.icon" :size="18"/> {{ section.title }}</h2>
-      <div class="form-grid">
-        <div v-for="field in section.fields" :key="field[0]" class="form-field" :class="{ 'span-2': ['nome','endereco1','endereco2','endereco3','endereco4'].includes(field[0]) }">
+      <div class="form-grid" :class="section.gridClass">
+        <div v-for="field in section.fields" :key="field[0]" class="form-field" :class="{ 'span-2': field[0].startsWith('endereco') }">
           <label :for="field[0]">{{ field[1] }}<span v-if="field[0] === 'nome'"> *</span></label>
           <input :id="field[0]" v-model="form[field[0]]" type="text" maxlength="40" :required="field[0] === 'nome'" autocomplete="off"/>
         </div>
@@ -100,3 +110,21 @@ onMounted(load);
     </div>
   </form>
 </template>
+
+<style scoped>
+.company-identity-grid {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+
+@media (max-width: 900px) {
+  .company-identity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .company-identity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

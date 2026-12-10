@@ -19,8 +19,10 @@ import credorRoutes from "./routes/credor.routes.js";
 import contaPagarRoutes from "./routes/contaPagar.routes.js";
 import contaReceberRoutes from "./routes/contaReceber.routes.js";
 import boletoRoutes from "./routes/boleto.routes.js";
+import boletosAlunoRoutes from "./routes/boletosAluno.routes.js";
 import empresaRoutes from "./routes/empresa.routes.js";
 import relatorioRoutes from "./routes/relatorio.routes.js";
+import usuarioRoutes from "./routes/usuario.routes.js";
 
 const app = express();
 app.use(helmet());
@@ -46,8 +48,10 @@ app.use("/api/credores", credorRoutes);
 app.use("/api/contas-pagar", contaPagarRoutes);
 app.use("/api/contas-receber", contaReceberRoutes);
 app.use("/api/boletos", boletoRoutes);
+app.use("/api/boletos-alunos", boletosAlunoRoutes);
 app.use("/api/empresa", empresaRoutes);
 app.use("/api/relatorios", relatorioRoutes);
+app.use("/api/usuarios", usuarioRoutes);
 app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(err.status ?? 500).json({ error: err.status ? err.message : "Erro interno do servidor" });

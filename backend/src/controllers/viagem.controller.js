@@ -6,6 +6,12 @@ export async function list(req, res, next) {
 export async function options(_req, res, next) {
   try { res.json(await service.getViagemOptions()); } catch (error) { next(error); }
 }
+export async function reportOptions(_req, res, next) {
+  try { res.json(await service.getViagemReportOptions()); } catch (error) { next(error); }
+}
+export async function report(req, res, next) {
+  try { res.json(await service.getViagemReport(req.query)); } catch (error) { next(error); }
+}
 export async function get(req, res, next) {
   try {
     const item = await service.getViagem(req.params.codigo);

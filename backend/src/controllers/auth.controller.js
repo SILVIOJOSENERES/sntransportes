@@ -1,4 +1,4 @@
-import { authenticateDjangoUser } from "../services/auth.service.js";
+import { authenticateDjangoUser, changeOwnPassword } from "../services/auth.service.js";
 import { AUTH_COOKIE, sessionCookieOptions } from "../middleware/auth.middleware.js";
 
 export async function login(req, res, next) {
@@ -19,6 +19,14 @@ export async function login(req, res, next) {
 
 export function me(req, res) {
   return res.json({ user: req.user });
+}
+
+export async function changePassword(req, res, next) {
+  try {
+    return res.json(await changeOwnPassword(req.user.id, req.body));
+  } catch (error) {
+    return next(error);
+  }
 }
 
 export function logout(_req, res) {

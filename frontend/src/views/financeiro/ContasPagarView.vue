@@ -1,16 +1,17 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { Search, RefreshCw, Pencil, Trash2, Wallet, Plus, CircleDollarSign } from 'lucide-vue-next';
 import { contasPagarApi } from '../../services/api.js';
 
 const router = useRouter();
+const route = useRoute();
 const rows = ref([]);
 const credores = ref([]);
 const total = ref(0);
 const loading = ref(false);
 const error = ref('');
-const filters = reactive({ q: '', conta: '', status: '' });
+const filters = reactive({ q: '', conta: String(route.query.conta ?? ''), status: '' });
 const brl = (value) => Number(value ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dateBR = (value) => value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString('pt-BR') : '—';
 
@@ -32,13 +33,17 @@ async function remove(item) {
   try { await contasPagarApi.remove(item.id); await load(); }
   catch (err) { error.value = err.message; }
 }
+watch(() => route.query.conta, (conta) => {
+  filters.conta = String(conta ?? '');
+  load();
+});
 onMounted(load);
 </script>
 
 <template>
   <div class="page-heading">
     <div><div class="eyebrow">FINANCEIRO</div><h1>Contas a pagar</h1><p>Lançamentos de despesas por credor, conforme o módulo original do Django.</p></div>
-    <button class="btn btn-secondary" @click="router.push('/financeiro/credores')"><Wallet :size="17"/> Gerenciar credores</button>
+    <button class="btn btn-secondary" @click="router.push('/cadastros/credores')"><Wallet :size="17"/> Gerenciar credores</button>
   </div>
   <div v-if="error" class="alert alert-error">{{ error }}</div>
   <section class="panel">

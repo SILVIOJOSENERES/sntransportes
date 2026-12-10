@@ -1,11 +1,11 @@
 import { prisma } from '../config/prisma.js';
 
-// Campos e limites extraídos de Cliente em models.py e ClienteForm em forms.py.
+const PAGE_SIZE = 10;
+
 const stringFields = {
   nome: 40, rua: 60, bairro: 20, cidade: 20, estado: 2, fone: 14,
-  celular: 14, contato: 20, cpf: 20, rg: 20, tipo: 1, email: 60, obs: 200,
+  celular: 14, contato: 20, email: 60, obs: 200,
 };
-const integerFields = { diaaniversario: [1, 30], mesaniversario: [1, 12] };
 
 function badRequest(message) {
   const error = new Error(message);
@@ -13,71 +13,64 @@ function badRequest(message) {
   return error;
 }
 
-function parseDate(value) {
-  if (value === '' || value == null) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) throw badRequest('Data de nascimento inválida.');
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw badRequest('Data de nascimento inválida.');
+function handleDuplicateCode(error) {
+  if (error?.code === 'P2002') {
+    const conflict = new Error('Já existe um cliente com este código.');
+    conflict.status = 409;
+    throw conflict;
   }
-  return date;
+  throw error;
 }
 
-async function normalizePayload(body, currentCode = null) {
-  const codigo = Number(body.codigo);
-  if (!Number.isInteger(codigo)) throw badRequest('Informe um código inteiro para o cliente.');
-  if (currentCode === null || codigo !== currentCode) {
-    const existing = await prisma.cliente.findUnique({ where: { codigo } });
-    if (existing) {
-      const error = new Error('Já existe um cliente com este código.');
-      error.status = 409;
-      throw error;
-    }
-  }
-
+async function normalizePayload(body, codigo, isNew = false) {
   const data = { codigo };
   for (const [field, max] of Object.entries(stringFields)) {
+    if (!Object.hasOwn(body, field)) continue;
     let value = body[field] == null ? '' : String(body[field]);
     if (field === 'estado') value = value.trim().toUpperCase();
     if (value.length > max) throw badRequest(`${field}: máximo de ${max} caracteres.`);
     data[field] = value === '' ? null : value;
   }
   if (!data.nome) throw badRequest('O nome / razão social do cliente é obrigatório.');
-  for (const [field, [min, max]] of Object.entries(integerFields)) {
-    const raw = body[field];
-    if (raw === '' || raw == null) data[field] = null;
-    else {
-      const value = Number(raw);
-      if (!Number.isInteger(value) || value < min || value > max) {
-        throw badRequest(`${field === 'diaaniversario' ? 'Dia' : 'Mês'} do aniversário deve estar entre ${min} e ${max}.`);
-      }
-      data[field] = value;
-    }
+  const tipo = String(body.tipo ?? '').trim().toUpperCase();
+  if (!['PF', 'PJ'].includes(tipo)) throw badRequest('Selecione o tipo de cliente: PF ou PJ.');
+  data.tipo = tipo;
+
+  const cpfCnpj = String(body.cpf_cnpj ?? '').replace(/\D/g, '');
+  const expectedLength = tipo === 'PF' ? 11 : 14;
+  if (cpfCnpj && cpfCnpj.length !== expectedLength) {
+    throw badRequest(`Informe ${tipo === 'PF' ? 'um CPF com 11' : 'um CNPJ com 14'} dígitos.`);
   }
-  data.nascimento = parseDate(body.nascimento);
+  data.cpf_cnpj = cpfCnpj || null;
+  if (isNew) {
+    const now = new Date();
+    data.cadastro = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  }
   return data;
 }
 
 export async function listClientes({ q = '', page = '1' }) {
   const search = String(q).trim();
   const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
-  // O Django usa istartswith para nome e igualdade para código numérico.
+  const documentSearch = search.replace(/\D/g, '');
   const where = search ? {
     OR: [
-      { nome: { startsWith: search, mode: 'insensitive' } },
-      ...( /^\d+$/.test(search) ? [{ codigo: Number(search) }] : []),
+      { nome: { contains: search } },
+      { contato: { contains: search } },
+      ...(documentSearch ? [{ cpf_cnpj: { contains: documentSearch } }] : []),
+      ...( /^\d+$/.test(search) && Number.isSafeInteger(Number(search)) && Number(search) <= 2147483647 ? [{ codigo: Number(search) }] : []),
     ],
   } : {};
   const [items, total] = await Promise.all([
     prisma.cliente.findMany({
       where,
       orderBy: [{ nome: 'asc' }, { codigo: 'asc' }],
-      skip: (currentPage - 1) * 300,
-      take: 300,
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
     }),
     prisma.cliente.count({ where }),
   ]);
-  return { items, total, page: currentPage, pageSize: 300 };
+  return { items, total, page: currentPage, pageSize: PAGE_SIZE };
 }
 
 export async function getCliente(codigo) {
@@ -85,19 +78,50 @@ export async function getCliente(codigo) {
 }
 
 export async function createCliente(body) {
-  return prisma.cliente.create({ data: await normalizePayload(body) });
+  return prisma.$transaction(async (tx) => {
+    const lockName = 'sntransportes.cliente.codigo';
+    const lockResult = await tx.$queryRaw`SELECT GET_LOCK(${lockName}, 10) AS acquired`;
+    if (Number(lockResult[0]?.acquired) !== 1) {
+      const error = new Error('Não foi possível reservar um código para o cliente. Tente novamente.');
+      error.status = 409;
+      throw error;
+    }
+
+    try {
+      const aggregate = await tx.cliente.aggregate({ _max: { codigo: true } });
+      const codigo = (aggregate._max.codigo ?? 0) + 1;
+      if (codigo > 2147483647) {
+        const error = new Error('Não há mais códigos disponíveis para clientes.');
+        error.status = 409;
+        throw error;
+      }
+      const data = await normalizePayload(body, codigo, true);
+      return await tx.cliente.create({ data });
+    } catch (error) {
+      handleDuplicateCode(error);
+    } finally {
+      await tx.$queryRaw`SELECT RELEASE_LOCK(${lockName}) AS released`;
+    }
+  });
 }
 
 export async function updateCliente(codigo, body) {
   const current = await getCliente(codigo);
   if (!current) return null;
   const data = await normalizePayload(body, Number(codigo));
-  return prisma.cliente.update({ where: { codigo: Number(codigo) }, data });
+  try { return await prisma.cliente.update({ where: { codigo: Number(codigo) }, data }); }
+  catch (error) { handleDuplicateCode(error); }
 }
 
 export async function deleteCliente(codigo) {
   const current = await getCliente(codigo);
   if (!current) return null;
+  const viagens = await prisma.viagem.count({ where: { clienteCodigo: Number(codigo) } });
+  if (viagens > 0) {
+    const conflict = new Error('Não é possível excluir este cliente: existem viagens cadastradas para ele.');
+    conflict.status = 409;
+    throw conflict;
+  }
   try {
     await prisma.cliente.delete({ where: { codigo: Number(codigo) } });
   } catch (error) {

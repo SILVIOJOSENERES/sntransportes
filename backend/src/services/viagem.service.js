@@ -29,7 +29,7 @@ function dateValue(value, field) {
   if (value == null || value === '') return null;
   const raw = String(value).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw httpError(`Informe uma data válida para ${field}.`);
-  const parsed = new Date(`${raw}T12:00:00.000Z`);
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw) throw httpError(`Informe uma data válida para ${field}.`);
   return parsed;
 }
@@ -39,6 +39,17 @@ function decimalValue(value, field) {
   const raw = String(value).trim().replace(',', '.');
   if (!/^-?\d{1,16}(\.\d{1,2})?$/.test(raw)) throw httpError(`Informe um valor monetário válido para ${field}, com até duas casas decimais.`);
   return raw;
+}
+
+function kilometerValue(value, field) {
+  if (value == null || value === '') return null;
+  const raw = String(value).trim();
+  if (!/^\d+$/.test(raw)) throw httpError(`Informe um número inteiro válido para ${field}.`);
+  const number = Number(raw);
+  if (!Number.isSafeInteger(number) || number > 2147483647) {
+    throw httpError(`O valor de ${field} está fora do intervalo permitido.`);
+  }
+  return number;
 }
 
 function toCents(value) {
@@ -74,6 +85,12 @@ function normalizePayload(body = {}, current = null) {
   const totalCents = toCents(valor);
   const pagoCents = toCents(valorPago);
   const restante = fromCents(totalCents - pagoCents);
+  const kmInicial = kilometerValue(body.km_inicial, 'quilometragem inicial');
+  const kmFinal = kilometerValue(body.km_final, 'quilometragem final');
+  if (kmInicial != null && kmFinal != null && kmFinal < kmInicial) {
+    throw httpError('A quilometragem final não pode ser menor que a inicial.');
+  }
+  const kmTotal = kmInicial != null && kmFinal != null ? kmFinal - kmInicial : null;
 
   const veiculoCodigo = body.veiculo_codigo == null || body.veiculo_codigo === '' ? null : parseCodigo(body.veiculo_codigo, 'Veículo');
   const motoristaId = body.motorista_id == null || body.motorista_id === '' ? null : parseCodigo(body.motorista_id, 'Motorista');
@@ -96,6 +113,9 @@ function normalizePayload(body = {}, current = null) {
     roteiro: text(body.roteiro, 'Roteiro da viagem', MAX_TEXT.roteiro),
     valor_pago: valorPago,
     valor_restante: restante,
+    km_inicial: kmInicial,
+    km_final: kmFinal,
+    km_total: kmTotal,
     veiculoCodigo,
     motoristaId,
   };
@@ -106,21 +126,73 @@ function dateFilter(raw, label) {
   return dateValue(raw, label);
 }
 
-export async function listViagens({ q = '', inicio = '', fim = '' } = {}) {
+const PAGE_SIZE = 10;
+
+export async function getViagemReportOptions() {
+  const [motoristas, veiculos] = await Promise.all([
+    prisma.viagem.groupBy({ by: ['motorista'], where: { motorista: { not: null } } }),
+    prisma.viagem.groupBy({ by: ['veiculo'], where: { veiculo: { not: null } } }),
+  ]);
+  const sortedValues = (rows, field) => rows
+    .map((row) => row[field])
+    .filter((value) => typeof value === 'string' && value.trim())
+    .sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  return { motoristas: sortedValues(motoristas, 'motorista'), veiculos: sortedValues(veiculos, 'veiculo') };
+}
+
+export async function getViagemReport(query = {}) {
+  const inicio = dateValue(query.inicio, 'data inicial');
+  const fim = dateValue(query.fim, 'data final');
+  if (!inicio || !fim) throw httpError('Informe a data inicial e a data final.');
+  if (fim < inicio) throw httpError('A data final não pode ser anterior à data inicial.');
+
+  const motorista = String(query.motorista ?? '').trim();
+  const veiculo = String(query.veiculo ?? '').trim();
+  const currentPage = Math.max(1, Number.parseInt(query.page, 10) || 1);
+  const where = {
+    data: { gte: inicio, lte: fim },
+    ...(motorista && motorista.toLocaleLowerCase('pt-BR') !== 'todos' ? { motorista } : {}),
+    ...(veiculo && veiculo.toLocaleLowerCase('pt-BR') !== 'todos' ? { veiculo } : {}),
+  };
+  const [items, total] = await Promise.all([
+    prisma.viagem.findMany({
+      where,
+      select: {
+        codigo_viagem: true, data: true, data_saida: true, data_chegada: true,
+        nome: true, veiculo: true, motorista: true, destino: true,
+        valor: true, valor_pago: true, valor_restante: true,
+      },
+      orderBy: [{ data: 'asc' }, { codigo_viagem: 'asc' }],
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+    prisma.viagem.count({ where }),
+  ]);
+  return {
+    items, total, page: currentPage, pageSize: PAGE_SIZE,
+    filtros: { motorista: motorista || 'Todos', veiculo: veiculo || 'Todos', inicio: query.inicio, fim: query.fim },
+  };
+}
+
+export async function listViagens({ q = '', inicio = '', fim = '', clienteCodigo = '', page = 1 } = {}) {
+  const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
   const search = String(q ?? '').trim();
   const start = dateFilter(inicio, 'data inicial');
   const end = dateFilter(fim, 'data final');
   if (start && end && end < start) throw httpError('A data final do filtro não pode ser anterior à data inicial.');
 
   const conditions = [];
+  if (clienteCodigo !== '' && clienteCodigo != null) {
+    conditions.push({ clienteCodigo: parseCodigo(clienteCodigo, 'Cliente') });
+  }
   if (search) {
     const or = [
-      { nome: { contains: search, mode: 'insensitive' } },
-      { origem: { contains: search, mode: 'insensitive' } },
-      { destino: { contains: search, mode: 'insensitive' } },
-      { motorista: { contains: search, mode: 'insensitive' } },
-      { veiculo: { contains: search, mode: 'insensitive' } },
-      { cliente: { nome: { contains: search, mode: 'insensitive' } } },
+      { nome: { contains: search } },
+      { origem: { contains: search } },
+      { destino: { contains: search } },
+      { motorista: { contains: search } },
+      { veiculo: { contains: search } },
+      { cliente: { nome: { contains: search } } },
     ];
     if (/^\d+$/.test(search)) {
       const numeric = Number(search);
@@ -135,10 +207,16 @@ export async function listViagens({ q = '', inicio = '', fim = '' } = {}) {
   }
   const where = conditions.length ? { AND: conditions } : {};
   const [items, total] = await Promise.all([
-    prisma.viagem.findMany({ where, include: { cliente: { select: { codigo: true, nome: true } } }, orderBy: [{ data_saida: 'desc' }, { codigo_viagem: 'desc' }], take: 300 }),
+    prisma.viagem.findMany({
+      where,
+      include: { cliente: { select: { codigo: true, nome: true } } },
+      orderBy: [{ data_saida: 'desc' }, { codigo_viagem: 'desc' }],
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
     prisma.viagem.count({ where }),
   ]);
-  return { items, total, pageSize: 300 };
+  return { items, total, page: currentPage, pageSize: PAGE_SIZE };
 }
 
 export async function getViagem(codigo) {
@@ -179,14 +257,22 @@ async function resolvePayload(tx, body, current = null) {
 
 export async function createViagem(body) {
   return prisma.$transaction(async (tx) => {
-    // Mesma estratégia da view Django: MAX(CODIGOVIAGEM)+1 protegida por advisory lock.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(72419031) IS NULL AS locked`;
-    const payload = await resolvePayload(tx, body);
-    if (!payload.data) payload.data = dateValue(recifeToday(), 'data do registro');
-    const aggregate = await tx.viagem.aggregate({ _max: { codigo_viagem: true } });
-    const codigo_viagem = (aggregate._max.codigo_viagem ?? 0) + 1;
-    if (codigo_viagem > 2147483647) throw httpError('Não há mais códigos disponíveis para viagens.', 409);
-    return tx.viagem.create({ data: { codigo_viagem, ...payload }, include: { cliente: { select: { codigo: true, nome: true } } } });
+    const lockName = 'sntransportes.viagem.codigo';
+    const lockResult = await tx.$queryRaw`SELECT GET_LOCK(${lockName}, 10) AS acquired`;
+    if (Number(lockResult[0]?.acquired) !== 1) {
+      throw httpError('Não foi possível reservar um código para a viagem. Tente novamente.', 409);
+    }
+
+    try {
+      const payload = await resolvePayload(tx, body);
+      payload.data = dateValue(recifeToday(), 'data do registro');
+      const aggregate = await tx.viagem.aggregate({ _max: { codigo_viagem: true } });
+      const codigo_viagem = (aggregate._max.codigo_viagem ?? 0) + 1;
+      if (codigo_viagem > 2147483647) throw httpError('Não há mais códigos disponíveis para viagens.', 409);
+      return await tx.viagem.create({ data: { codigo_viagem, ...payload }, include: { cliente: { select: { codigo: true, nome: true } } } });
+    } finally {
+      await tx.$queryRaw`SELECT RELEASE_LOCK(${lockName}) AS released`;
+    }
   });
 }
 

@@ -56,7 +56,7 @@ onMounted(() => load());
       <button class="btn btn-primary" type="submit" :disabled="loading">Pesquisar</button>
       <button v-if="q" class="btn btn-secondary" type="button" @click="q='';search()">Limpar</button>
     </form>
-    <div class="table-container">
+    <div class="table-container cadastro-list">
       <table class="data-table">
         <thead><tr><th>ID</th><th>Nome</th><th>CPF</th><th>Telefone</th><th>Cidade</th><th class="align-right">Ações</th></tr></thead>
         <tbody>

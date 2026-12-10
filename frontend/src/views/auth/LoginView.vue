@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
-import { Bus, LockKeyhole, UserRound } from 'lucide-vue-next';
+import { useRouter, useRoute, RouterLink } from 'vue-router';
+import { Bus, LockKeyhole, UserRound, Palette } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/auth.js';
 
 const router = useRouter();
@@ -45,7 +45,10 @@ async function submit() {
           {{ auth.busy ? 'Verificando...' : 'Entrar no sistema' }}
         </button>
       </form>
-      <p class="login-foot">Acesso restrito a usuários autorizados.</p>
+      <div class="login-foot">
+        <p>Acesso restrito a usuários autorizados.</p>
+        <RouterLink class="login-personalization" to="/sistema/personalizacao"><Palette :size="14" /> Personalizar cores</RouterLink>
+      </div>
     </section>
   </main>
 </template>

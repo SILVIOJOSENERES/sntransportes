@@ -192,7 +192,7 @@ export async function createAbastecimento(body) {
   const payload = normalizePayload(body);
   return prisma.$transaction(async (tx) => {
     const vehicle = await resolveVehicle(tx, payload.codigoveiculo);
-    // A regra do Django/Delphi usa o maior KMFINAL já lançado para o veículo quando KMINICIAL não foi informado.
+    // A regra do Django/SnTransEscolar usa o maior KMFINAL já lançado para o veículo quando KMINICIAL não foi informado.
     if (payload.kminicial == null) {
       const latest = await tx.abastecimento.aggregate({ where: { codigoveiculo: payload.codigoveiculo }, _max: { kmfinal: true } });
       payload.kminicial = latest._max.kmfinal ?? 0;

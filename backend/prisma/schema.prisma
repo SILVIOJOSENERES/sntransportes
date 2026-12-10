@@ -12,7 +12,8 @@ datasource db {
 }
 
 model Aluno {
-  codigo Int @id @map("CODIGO")
+  codigo Int @id @default(autoincrement()) @map("CODIGO")
+  datacadastro DateTime? @db.Date @map("DATACADASTRO")
   nome String? @db.VarChar(40) @map("NOME")
   rua String? @db.VarChar(40) @map("RUA")
   bairro String? @db.VarChar(20) @map("BAIRRO")
@@ -33,9 +34,9 @@ model Aluno {
   obs String? @db.VarChar(1000) @map("OBS")
   situacao String? @db.VarChar(7) @map("SITUACAO")
   turno String? @db.VarChar(5) @map("TURNO")
-  veiculocodigo Int? @map("VEICULOCODIGO")
+  veiculocodigo Int? @map("VEICULOID")
   veiculonome String? @db.VarChar(20) @map("VEICULONOME")
-  escolacodigo Int? @map("ESCOLACODIGO")
+  escolacodigo Int? @map("ESCOLAID")
   escolanome String? @db.VarChar(40) @map("ESCOLANOME")
   painome String? @db.VarChar(40) @map("PAINOME")
   maenome String? @db.VarChar(40) @map("MAENOME")
@@ -61,7 +62,7 @@ model Aluno {
   nome_guerra01 String? @db.VarChar(20) @map("NOME_GUERRA01")
   nome_guerra02 String? @db.VarChar(20) @map("NOME_GUERRA02")
   nome_guerra03 String? @db.VarChar(20) @map("NOME_GUERRA03")
-  email String? @db.VarChar(60) @map("EMAIL")
+  email String? @db.VarChar(255) @map("EMAIL")
   celular2 String? @db.VarChar(14) @map("CELULAR2")
   valor_contrato Decimal? @db.Decimal(18, 2) @map("VALOR_CONTRATO")
   @@map("ALUNO")
@@ -76,12 +77,9 @@ model Cliente {
   fone String? @db.VarChar(14) @map("FONE")
   celular String? @db.VarChar(14) @map("CELULAR")
   contato String? @db.VarChar(20) @map("CONTATO")
-  rg String? @db.VarChar(20) @map("RG")
-  cpf String? @db.VarChar(20) @map("CPF")
-  tipo String? @db.VarChar(1) @map("TIPO")
-  mesaniversario Int? @map("MESANIVERSARIO")
-  diaaniversario Int? @map("DIAANIVERSARIO")
-  nascimento DateTime? @db.Date @map("NASCIMENTO")
+  tipo String? @db.VarChar(2) @map("TIPO")
+  cpf_cnpj String? @db.VarChar(14) @map("CPF_CNPJ")
+  cadastro DateTime? @db.Date @map("CADASTRO")
   rua String? @db.VarChar(60) @map("RUA")
   obs String? @db.VarChar(200) @map("OBS")
   email String? @db.VarChar(60) @map("EMAIL")
@@ -108,12 +106,16 @@ model Viagem {
   roteiro String? @db.VarChar(500) @map("ROTEIRO")
   valor_pago Decimal? @db.Decimal(18, 2) @map("VALORPAGO")
   valor_restante Decimal? @db.Decimal(18, 2) @map("VALORRESTANTE")
+  km_inicial Int? @map("KMINICIAL")
+  km_final Int? @map("KMFINAL")
+  km_total Int? @map("KMTOTAL")
   cliente Cliente @relation(fields: [clienteCodigo], references: [codigo])
   @@map("VIAGEM")
 }
 
 model Escola {
-  codigo Int @id @map("CODIGO")
+  id Int @default(autoincrement()) @id @map("ID")
+  codigo Int @unique @map("CODIGO")
   nome String? @db.VarChar(40) @map("NOME")
   rua String? @db.VarChar(40) @map("RUA")
   bairro String? @db.VarChar(20) @map("BAIRRO")
@@ -127,13 +129,15 @@ model Escola {
 }
 
 model Veiculo {
-  codigo Int @id @map("CODIGO")
+  id Int @default(autoincrement()) @id @map("ID")
+  codigo Int @unique @map("CODIGO")
   nome String? @db.VarChar(20) @map("NOME")
   @@map("VEICULO")
 }
 
 model Produto {
-  codigo Int @id @map("CODIGO")
+  id Int @default(autoincrement()) @id @map("ID")
+  codigo Int @unique @map("CODIGO")
   nome String? @db.VarChar(40) @map("NOME")
   referencia String? @db.VarChar(20) @map("REFERENCIA")
   fornecedor String? @db.VarChar(40) @map("FORNECEDOR")
@@ -171,6 +175,10 @@ model Motorista {
   rua String? @db.VarChar(100) @map("RUA")
   bairro String? @db.VarChar(60) @map("BAIRRO")
   cidade String? @db.VarChar(60) @map("CIDADE")
+  estado String? @db.VarChar(2) @map("ESTADO")
+  cep String? @db.VarChar(10) @map("CEP")
+  referencia String? @db.VarChar(100) @map("REFERENCIA")
+  cnh String? @db.VarChar(20) @map("CNH")
   fones String? @db.VarChar(100) @map("FONES")
   observacao String? @db.Text @map("OBSERVACAO")
   @@map("MOTORISTA")
@@ -179,7 +187,7 @@ model Motorista {
 model Abastecimento {
   id BigInt @default(autoincrement()) @id @map("ID")
   data DateTime? @db.Date @map("DATA")
-  codigoveiculo Int? @map("CODIGOVEICULO")
+  codigoveiculo Int? @map("VEICULOID")
   nomeveiculo String? @db.VarChar(20) @map("NOMEVEICULO")
   kminicial Int? @map("KMINICIAL")
   kmfinal Int? @map("KMFINAL")
@@ -194,7 +202,7 @@ model Abastecimento {
 
 model Servico {
   id Int @default(autoincrement()) @id @map("ID")
-  codigoveiculo Int? @map("CODIGOVEICULO")
+  codigoveiculo Int? @map("VEICULOID")
   nomeveiculo String? @db.VarChar(40) @map("NOMEVEICULO")
   datadoservico DateTime? @db.Date @map("DATADOSERVICO")
   proximoservico DateTime? @db.Date @map("PROXIMOSERVICO")
@@ -208,7 +216,7 @@ model Servico {
   valor Decimal? @db.Decimal(18, 2) @map("VALOR")
   obs String? @db.VarChar(500) @map("OBS")
   tipo String? @db.VarChar(1) @map("TIPO")
-  codigoproduto Int? @map("CODIGOPRODUTO")
+  codigoproduto Int? @map("PRODUTOID")
   nomeproduto String? @db.VarChar(40) @map("NOMEPRODUTO")
   concluido String? @db.VarChar(1) @map("CONCLUIDO")
   maodeobra Decimal? @db.Decimal(18, 2) @map("MAODEOBRA")
@@ -220,7 +228,8 @@ model Servico {
 }
 
 model EstoqueConfig {
-  produto_codigo Int @id @map("PRODUTOCODIGO")
+  id Int @default(autoincrement()) @id @map("ID")
+  produto_codigo Int @unique @map("PRODUTOID")
   estoque_minimo Decimal @db.Decimal(18, 3) @default(0) @map("ESTOQUEMINIMO")
   localizacao String? @db.VarChar(80) @map("LOCALIZACAO")
   ativo Boolean @default(true) @map("ATIVO")
@@ -229,7 +238,7 @@ model EstoqueConfig {
 
 model EstoqueMovimento {
   id BigInt @default(autoincrement()) @id @map("ID")
-  produto_codigo Int @map("PRODUTOCODIGO")
+  produto_codigo Int @map("PRODUTOID")
   produto_nome String @db.VarChar(40) @map("PRODUTONOME")
   referencia String? @db.VarChar(20) @map("REFERENCIA")
   tipo String @db.VarChar(2) @map("TIPO")
