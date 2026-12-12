@@ -103,7 +103,12 @@ export function sameOriginForMutations(req, res, next) {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
   const origin = req.get("origin");
   if (!origin) return next(); // Clientes não-browser podem não enviar Origin; CORS e SameSite continuam ativos.
-  const expected = process.env.FRONTEND_ORIGIN;
-  if (origin !== expected) return res.status(403).json({ error: "Origem da requisição não autorizada." });
+  const allowedOrigins = (process.env.FRONTEND_ORIGIN || "")
+    .split(",")
+    .map((allowedOrigin) => allowedOrigin.trim())
+    .filter(Boolean);
+  if (!allowedOrigins.includes(origin)) {
+    return res.status(403).json({ error: "Origem da requisição não autorizada." });
+  }
   return next();
 }

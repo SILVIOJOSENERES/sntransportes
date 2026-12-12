@@ -1,5 +1,5 @@
-node_modules/
-**/node_modules/
+nnnode_modules/
+**/nnnode_modules/
 .env
 **/.env
 .dist/
@@ -7,5 +7,5 @@ node_modules/
 coverage/
 *.log
 .DS_Store
-./backend/node_modules
-./frontend/node_modules
+./backend/nnode_modules
+./frontend/nnode_modules
